@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101114"><title>Mic Recorder</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif}*{box-sizing:border-box}
+body{margin:0;background:#101114;color:#f4f4f5;min-height:100vh;display:grid;place-items:center;padding:20px}
+main{width:min(100%,440px);background:#1b1d22;border:1px solid #30333b;border-radius:24px;padding:24px}
+h1{font-size:27px;margin:0 0 6px}.sub,.note{color:#aeb3bf;font-size:14px;line-height:1.5}
+.status{padding:12px 14px;background:#252831;border-radius:14px;margin:22px 0;color:#c7cbd4}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#777;margin-right:8px}.live{background:#ff4545}
+.timer{text-align:center;font-variant-numeric:tabular-nums;font-size:46px;font-weight:650;margin:20px}
+.actions{display:flex;gap:12px}.actions button{flex:1;border:0;border-radius:14px;padding:16px 10px;font-size:16px;font-weight:650}
+#start{background:#e53945;color:white}#stop{background:#353945;color:white}button:disabled{opacity:.4}
+.item{background:#252831;border-radius:13px;padding:12px;margin:9px 0}.item audio{width:100%}
+.item a{color:#aabfff}.note{font-size:12px}
+</style></head>
+<body><main>
+<h1>Mic Recorder</h1><p class="sub">Records sound picked up by your microphone only. Recording starts only when you tap Start.</p>
+<div class="status"><span id="dot" class="dot"></span><span id="status">Microphone is off</span></div>
+<div id="timer" class="timer">00:00</div>
+<div class="actions"><button id="start">● Start recording</button><button id="stop" disabled>■ Stop</button></div>
+<div id="message" role="status"></div>
+<p class="note">Keep this page open while recording. Your browser will show its microphone indicator. Audio is processed on this device and is not uploaded by this page. Record only with the knowledge and permission of people involved.</p>
+<h2>Saved recordings</h2><div id="recordings"><p class="note">Your recordings will appear here after you stop.</p></div>
+</main><script>
+const startBtn=document.getElementById('start'),stopBtn=document.getElementById('stop'),statusEl=document.getElementById('status'),dot=document.getElementById('dot'),timerEl=document.getElementById('timer'),message=document.getElementById('message'),recordings=document.getElementById('recordings');
+let stream=null,recorder=null,chunks=[],startedAt=0,tick=null,seconds=0;
+function showTime(s){timerEl.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+startBtn.onclick=async()=>{try{
+if(!navigator.mediaDevices?.getUserMedia)throw Error('unsupported');
+stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
+recorder=new MediaRecorder(stream,mime?{mimeType:mime}:{});chunks=[];
+recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
+recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'}),url=URL.createObjectURL(blob),ext=blob.type.includes('mp4')?'m4a':'webm',name='recording-'+new Date().toISOString().replace(/[:.]/g,'-')+'.'+ext;
+if(recordings.querySelector('p'))recordings.innerHTML='';
+const row=document.createElement('div');row.className='item';const label=document.createElement('div');label.textContent=name;label.className='note';
+const audio=document.createElement('audio');audio.controls=true;audio.src=url;const link=document.createElement('a');link.href=url;link.download=name;link.textContent='Save file';
+row.append(label,audio,document.createElement('br'),link);recordings.prepend(row);message.textContent='Recording ready. Tap Save file to download it.';stream?.getTracks().forEach(t=>t.stop());stream=null};
+recorder.start(500);startedAt=Date.now();seconds=0;showTime(0);tick=setInterval(()=>{seconds=Math.floor((Date.now()-startedAt)/1000);showTime(seconds)},500);
+statusEl.textContent='Recording — microphone is active';dot.classList.add('live');startBtn.disabled=true;stopBtn.disabled=false;message.textContent='Recording is active on this screen.';
+}catch(e){message.textContent='Microphone could not start. Open this page in Chrome over HTTPS and allow microphone permission.'}};
+stopBtn.onclick=()=>{if(recorder&&recorder.state!=='inactive')recorder.stop();clearInterval(tick);statusEl.textContent='Microphone is off';dot.classList.remove('live');startBtn.disabled=false;stopBtn.disabled=true;showTime(seconds)};
+</script></body></html>
